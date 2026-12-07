@@ -1,0 +1,24 @@
+# Too big for GitHub (~94 MB) - download link in tsa-complaints-syndicate/README.md
+tsa-complaints-syndicate/data/complaints-by-subcategory.csv
+
+# Optional local font files (free on Google Fonts)
+fonts/
+
+# Python / Jupyter
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+.venv/
+venv/
+
+# R / RStudio
+.Rhistory
+.RData
+.Rproj.user/
+*_cache/
+*_files/
+
+# Office lock files and OS clutter
+~$*
+.DS_Store
+Thumbs.db

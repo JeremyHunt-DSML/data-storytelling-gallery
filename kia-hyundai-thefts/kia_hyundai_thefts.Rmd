@@ -1,0 +1,327 @@
+---
+title: "Lock It or Lose It: Big Earl Wants to Help You Keep Your Kia in the Driveway"
+author: "Jeremy Hunt"
+output:
+  html_document:
+    toc: false
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE, message = FALSE, warning = FALSE, fig.width = 7.2, fig.height = 4.2, dpi = 150)
+```
+
+## A Little Background About Our Story
+
+Big Earl works out of a strip mall in Milwaukee, and he's been hawking steering wheel locks since the '90s. The last 20 years, though, have been pretty rough since people had stopped hotwiring sedans with butter knives, and his poor Gripinators (his gadget that closely resembles another product that rhymes with "stub") have been collecting dust since the late '90s.
+
+Then 2021 rolled around and the "Kia Boyz" trend blew up. Suddenly Kias and Hyundais parked throughout Milwaukee would vanish as soon as you turned your back on them. Earl would be celebrating with champagne and caviar, but he hasn't had a spare moment since he's been so busy shipping his Gripinators all over town. Now that the car theft wave has spread across the entire country, the dollar signs in Earl's eyes have grown even larger, and he's going national with an old-school late-night-style flyer.
+
+### Audience
+Frightened Kia and Hyundai owners scattered all over cities and towns across the country.
+
+### Purpose
+A call to action so you can sleep easy tonight after you lock your wheel up with a shiny new Gripinator.
+
+### Medium
+A one-page infomercial-style flyer that's loud, flashy, and impossible to ignore.
+
+Three cold, hard facts the flyer has to drive home:
+
+1. **Milwaukee was Ground Zero:** In 2021, these cars went from rare targets to the #1 stolen vehicles in the city overnight, long before the national news even caught a whiff of it.
+2. **The Crime Spree exploded and morphed into a Coast-to-Coast Epidemic:** By summer 2022, social media delivered the blueprint to joyriders everywhere, handing the keys over to parked cars everywhere.
+3. **The Software Fix Isn't Cutting It:** Kia and Hyundai dropped a free software fix in early 2023... and it did a whole lotta nada. Thieves are still having a free-for-all and car owners are still helpless unless they turn to cold, hard steel.
+
+## 1. Setup
+
+```{r packages}
+library(readr)
+library(readxl)
+library(dplyr)
+library(tidyr)
+library(ggplot2)
+library(scales)
+library(treemapify)
+
+dir.create("figures", showWarnings = FALSE)
+facts <- list()   # every number the flyer quotes gets stored here and printed at the end
+```
+
+### 1.1 Colors by Design
+
+We're going with infomercial colors to keep our theme going, with alarm red representing the bad news (Kias and Hyundais going missing or thefts on the rise), grey representing every other stolen car, and taxi cab yellow highlighting everything Earl wants you to notice. Everything else is drab in black and white so our colors pop when they need to.
+
+```{r design}
+RED    <- "#D7191C"
+YELLOW <- "#F2B705"
+GREY   <- "#9E9E9E"
+INK    <- "#1A1A1A"
+MUTED  <- "#555555"
+
+theme_earl <- function() {
+  theme_minimal(base_size = 11) +
+    theme(
+      plot.title         = element_text(face = "bold", size = 15, color = INK),
+      plot.subtitle      = element_text(size = 10, color = MUTED, margin = margin(b = 10)),
+      plot.title.position = "plot",
+      plot.caption       = element_text(size = 8, color = MUTED, hjust = 0),
+      plot.caption.position = "plot",
+      axis.title         = element_text(size = 10, color = INK),
+      axis.text          = element_text(color = MUTED),
+      panel.grid.minor   = element_blank(),
+      legend.position    = "top",
+      legend.justification = "left",
+      legend.title       = element_blank(),
+      plot.margin        = margin(6, 22, 6, 6)   # extra room on the right so the last axis label isn't clipped
+    )
+}
+
+# long subtitles get wrapped so they never run off the edge of the chart
+wrap <- function(x, width = 95) paste(strwrap(x, width), collapse = "\n")
+
+save_fig <- function(p, name, w = 7.2, h = 4.2) {
+  ggsave(file.path("figures", name), p, width = w, height = h, dpi = 200, bg = "white")
+  p
+}
+```
+
+## 2. The Data
+
+We've got two tidy files, and two not-so-tidy ones.
+
+```{r load}
+milwaukee <- read_csv("KiaHyundaiMilwaukeeData.csv")
+thirteen  <- read_csv("kiaHyundaiThefts.csv")
+map_raw   <- read_csv("carTheftsMap.csv", col_types = cols(.default = "c"))
+vice_raw  <- read_excel("Motherboard VICE News Kia Hyundai Theft Data.xlsx", col_names = FALSE, .name_repair = "minimal")
+
+tibble(file = c("Milwaukee", "13 cities", "national map", "VICE"),
+       rows = c(nrow(milwaukee), nrow(thirteen), nrow(map_raw), nrow(vice_raw)),
+       cols = c(ncol(milwaukee), ncol(thirteen), ncol(map_raw), ncol(vice_raw)))
+```
+
+### 2.1 Morphing the Data for a Clean Pipeline
+
+The raw VICE file was a bit of a disaster. You always hope for a clean, tidy table with one row per city per month, but this one had cities sprawled horizontally across columns - each packing three side-by-side columns for Kia/Hyundai thefts, total thefts, and a precomputed percentage, with the actual city name floating above them like a header hat. We had to unpivot and melt the whole thing back into a proper long-format table, then we tossed out their baked-in percentages to recalculate the math ourselves from scratch. If they built the spreadsheet like that, there wasn't a chance we would trust their math.
+
+The national map dataset had its own set of headaches. Most of the metrics were masquerading as text strings instead of numbers, so we set them straight so we could actually work with the data. A few of the reporting agencies were missing entire years of data, so they were excused for the yearly totals since there wasn't anything there.
+
+Then there was the agency code problem... or maybe we should say "what agency codes?" since ninety-eight agencies in the map file didn't have one listed. Because the first two characters tell us which state it is, it makes it hard to give them a geographic home without that info, and they couldn't get a state tile of their own. Instead of just tossing them out and pretending 25,000+ car thefts never happened, we dumped them into their own dedicated "Unknown" bucket so the totals are genuine.
+
+Finally, there were some VICE cities that had some real spotty reporting. To keep the comparisons fair when pitting 2020 against 2022, we created a simple ground rule - if a city didn't log at least ten full months of data in both years, it got the boot.
+
+```{r tidy}
+# VICE: walk the "Kia/Hyundais" columns and stack each city into long form
+hdr_city <- as.character(unlist(vice_raw[1, ]))
+hdr_kind <- as.character(unlist(vice_raw[2, ]))
+dates    <- vice_raw[[1]][-(1:2)]
+dates    <- if (is.numeric(dates)) as.Date(dates, origin = "1899-12-30") else as.Date(dates)
+
+vice <- bind_rows(lapply(which(hdr_kind == "Kia/Hyundais"), function(j) {
+  tibble(city = hdr_city[j],
+         date = dates,
+         kh   = suppressWarnings(as.numeric(vice_raw[[j]][-(1:2)])),
+         all  = suppressWarnings(as.numeric(vice_raw[[j + 1]][-(1:2)])))
+})) |> filter(!is.na(kh), !is.na(all), !is.na(date))
+
+# Milwaukee and the 13-city file: build a real date
+milwaukee <- milwaukee |> mutate(date = as.Date(paste(year, month, "01"), "%Y %b %d"))
+thirteen  <- thirteen  |> mutate(date = as.Date(paste(year, month, "01"), "%Y %b %d"))
+
+# National map: text to numbers, state from the agency code
+map <- map_raw |>
+  mutate(across(starts_with("countCarThefts"), as.numeric),
+         percentChange2019to2022 = as.numeric(percentChange2019to2022),
+         state = ifelse(is.na(agency_ori) | agency_ori == "", "Unknown", substr(agency_ori, 1, 2)))
+
+facts$vice_cities    <- n_distinct(vice$city)
+facts$vice_window    <- paste(format(min(vice$date), "%b %Y"), "to", format(max(vice$date), "%b %Y"))
+facts$map_agencies   <- nrow(map)
+facts$map_no_code    <- sum(map$state == "Unknown")
+facts$map_no_code_2022_thefts <- sum(map$countCarThefts2022[map$state == "Unknown"], na.rm = TRUE)
+str(facts)
+```
+
+## 3. Claim 1: Milwaukee Was the Birthplace of This Theftapalooza
+
+We threw the numbers into a stacked area chart to demonstrate the mountains of total stolen cars month over month. There's a tidal wave of bright red that represents the Kia and Hyundai portion. That wave surges suddenly, from about 17 Kias and Hyundais a month in 2019 to nearly 600 a month by 2021, while the grey (other cars) remains pretty much the same.
+
+```{r milwaukee}
+mke_year <- milwaukee |> group_by(year) |>
+  summarise(share = sum(countKiaHyundaiThefts) / sum(countKiaHyundaiThefts + countOtherThefts))
+facts$mke_share_2019 <- round(mke_year$share[mke_year$year == 2019] * 100, 1)
+facts$mke_share_2021 <- round(mke_year$share[mke_year$year == 2021] * 100, 1)
+pk <- milwaukee |> slice_max(percentKiaHyundai, n = 1)
+facts$mke_peak <- paste0(pk$month, " ", pk$year, ": ", round(pk$percentKiaHyundai * 100, 1), "%")
+
+p1 <- milwaukee |>
+  select(date, `Kia / Hyundai` = countKiaHyundaiThefts, `Every other car` = countOtherThefts) |>
+  pivot_longer(-date, names_to = "type", values_to = "n") |>
+  mutate(type = factor(type, levels = c("Every other car", "Kia / Hyundai"))) |>
+  ggplot(aes(date, n, fill = type)) +
+  geom_area(alpha = 0.95) +
+  scale_fill_manual(values = c("Every other car" = GREY, "Kia / Hyundai" = RED)) +
+  scale_x_date(date_breaks = "6 months", date_labels = "%b %Y") +
+  labs(title = "Milwaukee saw it first",
+       subtitle = wrap(paste0("Monthly stolen cars in Milwaukee, 2019-2022. Kias and Hyundais went from ",
+                         facts$mke_share_2019, "% of thefts in 2019 to ", facts$mke_share_2021, "% in 2021.")),
+       x = NULL, y = "Cars stolen per month") +
+  theme_earl()
+save_fig(p1, "fig1_milwaukee_stacked_area.png")
+```
+
+## 4. Claim 2: It Spread Like Wildfire After It Hit Milwaukee
+
+We laid out every city from the 13-city file into a stacked bar chart to easily see how the thefts went national in 2022... by December, Kias and Hyundais accounted for 44% of everything stolen across those 13 cities.
+
+```{r thirteen}
+t22 <- thirteen |> filter(year == 2022) |> group_by(city) |>
+  summarise(kh = sum(countKiaHyundaiThefts), other = sum(countOtherThefts)) |>
+  mutate(share = kh / (kh + other))
+facts$thirteen_2022_share <- round(sum(t22$kh) / sum(t22$kh + t22$other) * 100, 1)
+facts$thirteen_dec22_share <- thirteen |> filter(date == as.Date("2022-12-01")) |>
+  summarise(s = round(sum(countKiaHyundaiThefts) / sum(countKiaHyundaiThefts + countOtherThefts) * 100, 1)) |> pull(s)
+
+p2 <- t22 |>
+  mutate(city = reorder(city, kh + other)) |>
+  pivot_longer(c(kh, other), names_to = "type", values_to = "n") |>
+  mutate(type = factor(ifelse(type == "kh", "Kia / Hyundai", "Every other car"), levels = c("Every other car", "Kia / Hyundai"))) |>
+  ggplot(aes(n, city, fill = type)) +
+  geom_col(width = 0.72) +
+  scale_fill_manual(values = c("Every other car" = GREY, "Kia / Hyundai" = RED)) +
+  scale_x_continuous(labels = comma) +
+  labs(title = "It's not one city. It's every city.",
+       subtitle = wrap(paste0("Cars stolen in 2022 across the 13-city dataset - Kias and Hyundais were ",
+                         facts$thirteen_2022_share, "% of the total")),
+       x = "Cars stolen in 2022", y = NULL) +
+  theme_earl() + theme(panel.grid.major.y = element_blank())
+save_fig(p2, "fig2_thirteen_stacked_bar.png", h = 4.6)
+```
+
+### Earl's Hottest Markets
+
+The VICE data covers a lot more cities, and it gives Earl some juicy new targets for his Gripinator. This bar chart provides a fantastic top-to-bottom view of how much the portion of Kia and Hyundai thefts jumped between 2020 and 2022. Milwaukee still tops the list, but both Minneapolis and Chicago are hot on its heels and are a straight shot down I-94 from Earl's strip mall.
+
+```{r jump}
+jump <- vice |> mutate(year = as.integer(format(date, "%Y"))) |> filter(year %in% c(2020, 2022)) |>
+  group_by(city, year) |> summarise(months = n(), share = sum(kh) / sum(all), .groups = "drop") |>
+  group_by(city) |> filter(all(months >= 10), n() == 2) |>
+  summarise(jump = (share[year == 2022] - share[year == 2020]) * 100) |>
+  arrange(desc(jump))
+facts$jump_cities_compared <- nrow(jump)
+facts$jump_top <- paste0(jump$city[1], ": +", round(jump$jump[1], 1), " points")
+
+p3 <- jump |> slice_head(n = 10) |>
+  mutate(city = reorder(city, jump), mke = grepl("Milwaukee", city)) |>
+  ggplot(aes(jump, city, fill = mke)) +
+  geom_col(width = 0.7) +
+  geom_text(aes(label = paste0("+", round(jump), " pts")), hjust = -0.15, size = 3.3, color = INK) +
+  scale_fill_manual(values = c(`TRUE` = YELLOW, `FALSE` = RED), guide = "none") +
+  scale_x_continuous(expand = expansion(mult = c(0, 0.15))) +
+  labs(title = "Earl's hottest markets",
+       subtitle = wrap(paste0("Biggest jumps in the Kia/Hyundai share of thefts, 2020 to 2022, out of ",
+                         facts$jump_cities_compared, " cities with a full year of data both years")),
+       x = "Percentage-point jump", y = NULL) +
+  theme_earl() + theme(panel.grid.major.y = element_blank())
+save_fig(p3, "fig3_jump_bar.png", h = 4.4)
+```
+
+### Car Theft Is Up Just About Everywhere
+
+The national map file isn't specific to Kia or Hyundai. This pie chart does a great job at visualizing how police agencies saw thefts explode between 2019 and 2022 (a combined increase of 49%).
+
+```{r pie}
+dir_tab <- map |> filter(!is.na(percentChange2019to2022)) |>
+  mutate(direction = case_when(percentChange2019to2022 > 0 ~ "Went up",
+                               percentChange2019to2022 < 0 ~ "Went down",
+                               TRUE ~ "No change")) |>
+  count(direction) |> mutate(pct = n / sum(n))
+facts$agencies_up   <- dir_tab$n[dir_tab$direction == "Went up"]
+facts$agencies_down <- dir_tab$n[dir_tab$direction == "Went down"]
+facts$agencies_up_pct <- round(dir_tab$pct[dir_tab$direction == "Went up"] * 100, 1)
+facts$national_change_pct <- round((sum(map$countCarThefts2022, na.rm = TRUE) / sum(map$countCarThefts2019, na.rm = TRUE) - 1) * 100, 1)
+
+p4 <- dir_tab |>
+  mutate(direction = factor(direction, levels = c("Went up", "Went down", "No change"))) |>
+  ggplot(aes(x = "", y = n, fill = direction)) +
+  geom_col(width = 1, color = "white", linewidth = 1) +
+  coord_polar(theta = "y", start = 0) +
+  scale_fill_manual(values = c("Went up" = RED, "Went down" = GREY, "No change" = "#D9D9D9")) +
+  labs(title = "Car theft went up almost everywhere",
+       subtitle = wrap(paste0(facts$agencies_up, " of ", sum(dir_tab$n), " police agencies (",
+                         facts$agencies_up_pct, "%) saw more car thefts in 2022 than 2019"), 60),
+       x = NULL, y = NULL) +
+  theme_void(base_size = 11) +
+  theme(plot.title = element_text(face = "bold", size = 15), plot.subtitle = element_text(color = MUTED),
+        legend.position = "right", legend.title = element_blank(), plot.title.position = "plot")
+save_fig(p4, "fig4_agencies_pie.png", w = 6.2, h = 4.2)
+```
+
+### Where the Cars Are Going Missing
+
+Our treemap magnifies every state by the number of its 2022 car thefts in the map file. You'll see California and Texas taking up the most real estate, and then Colorado sneakily takes the third-place spot. Just a heads up before you look for too many patterns, though - the map file covers 61 Colorado police agencies and only two in Florida, so the tiles really tell us as much about who reported as about where cars went missing. The grey "Unknown" tile is those agencies that didn't bother to provide a state code.
+
+```{r treemap}
+states <- map |> group_by(state) |> summarise(thefts = sum(countCarThefts2022, na.rm = TRUE)) |>
+  arrange(desc(thefts))
+facts$top_state <- paste0(states$state[1], ": ", comma(states$thefts[1]))
+
+# precompute each tile's colour so the Unknown tile can be grey while states shade light-to-dark red
+shade <- col_numeric(c("#E36C6E", "#9E0F12"), domain = range(states$thefts[states$state != "Unknown"]))
+states <- states |> mutate(tile = ifelse(state == "Unknown", GREY, shade(pmax(thefts, min(thefts[state != "Unknown"])))))
+
+p5 <- ggplot(states, aes(area = thefts, fill = tile, label = paste0(state, "\n", comma(thefts)))) +
+  geom_treemap(color = "white", size = 1.5) +
+  geom_treemap_text(color = "white", place = "topleft", reflow = TRUE, min.size = 7,
+                    padding.x = unit(2, "mm"), padding.y = unit(2, "mm")) +
+  scale_fill_identity() +
+  labs(title = "Where the cars are going missing",
+       subtitle = wrap("Car thefts reported in 2022, by state, across every agency in the national map file. Grey = agencies with no state code")) +
+  theme_earl()
+save_fig(p5, "fig5_states_treemap.png", h = 4.6)
+```
+
+## 5. Claim 3: The Fix... Well, Perhaps Not
+
+Here's a month-by-month area chart across all the VICE cities for the portion of Kia and Hyundai cars that were shanghaied. We marked the February 2023 software update to see if the red area shrinks after that... and it doesn't (it actually goes a tad higher three months later when it hits 33.6%).
+
+```{r fix}
+pooled <- vice |> group_by(date) |> summarise(share = sum(kh) / sum(all))
+facts$vice_peak <- paste0(format(pooled$date[which.max(pooled$share)], "%b %Y"), ": ", round(max(pooled$share) * 100, 1), "%")
+facts$vice_last <- paste0(format(max(pooled$date), "%b %Y"), ": ", round(pooled$share[pooled$date == max(pooled$date)] * 100, 1), "%")
+
+p6 <- ggplot(pooled, aes(date, share)) +
+  geom_area(fill = RED, alpha = 0.85) +
+  geom_vline(xintercept = as.Date("2023-02-14"), color = YELLOW, linewidth = 1.3) +
+  annotate("label", x = as.Date("2023-02-14"), y = 0.38, label = "Free software\nupdate, Feb 2023",
+           hjust = 1.05, size = 3.2, fill = YELLOW, color = INK, label.size = 0) +
+  scale_y_continuous(labels = percent, limits = c(0, 0.42)) +
+  scale_x_date(date_breaks = "6 months", date_labels = "%b %Y") +
+  labs(title = "The fix hasn't fixed it",
+       subtitle = wrap(paste0("Kias and Hyundais as a share of all stolen cars, pooled across ", facts$vice_cities,
+                         " cities. Peak came after the update: ", facts$vice_peak)),
+       x = NULL, y = "Share of stolen cars") +
+  theme_earl()
+save_fig(p6, "fig6_fix_area.png")
+```
+
+## 6. Design Notes
+
+We took a few tricks out of Gestalt's book so that Earl's customers can get the point in one glance. Red always means bad news and grey means everything else. Once your brain figures out the first chart, you're all set for the other five (similarity). We kept yellow on a tight leash and let it loose twice: once to shine a spotlight on Milwaukee in the hottest-markets view, and once on the software update line so your eyes snap right to the punchline (figure and ground). The legends sit right under the title (with the exception of the pie chart) instead of off to the side so you see the key before you see the data (proximity). The treemap's white borders fence each state into its own tile (enclosure), and both area charts render as one unbroken shape - that way the surge reads as a wave instead of a collection of dots (continuity).
+
+To keep things uniform, every graphic sports a punchy bold header and a grey subhead pinned cleanly to the exact same left margin. Long subheads wrap neatly so they aren't trailing off into oblivion, and we kept every visual (again, except for the pie) locked to the identical column width so there isn't a chance for a particular chart to hog all the attention on the page.
+
+## 7. Our Cheat Sheet
+
+Every number the flyer quotes, printed from the analysis.
+
+```{r facts}
+str(facts)
+```
+
+## References
+
+Associated Press. (2023, February 14). *Hyundai, Kia update security after TikTok challenge thefts.* Fortune. https://www.fortune.com/2023/02/14/hyundai-kia-tiktok-challenge-car-theft-auto-software-update
+
+Motherboard VICE News. (n.d.). *Kia Hyundai theft data* [Data set]. https://docs.google.com/spreadsheets/d/1-6614t_Ata5k7oESrm-HAdF1uOe8aPGRaQECl44GYeE
+
+USAFacts. (n.d.). *Car thefts are rising. Is a TikTok challenge to blame?* https://usafacts.org/data-projects/car-thefts

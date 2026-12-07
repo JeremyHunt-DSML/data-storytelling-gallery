@@ -1,0 +1,27 @@
+{
+  "name": "Grandpa Sal Thanksgiving",
+  "dataColors": ["#D9822B", "#7A8B7A", "#9B2335", "#E3B23C", "#3B2A20", "#B9A88F"],
+  "background": "#FBF4E6",
+  "foreground": "#3B2A20",
+  "tableAccent": "#D9822B",
+  "good": "#7A8B7A",
+  "bad": "#9B2335",
+  "neutral": "#B9A88F",
+  "textClasses": {
+    "title":   { "fontFace": "Segoe UI Bold", "fontSize": 16, "color": "#3B2A20" },
+    "header":  { "fontFace": "Segoe UI Semibold", "fontSize": 12, "color": "#3B2A20" },
+    "label":   { "fontFace": "Segoe UI", "fontSize": 10, "color": "#5A4A3E" },
+    "callout": { "fontFace": "Segoe UI Bold", "fontSize": 36, "color": "#9B2335" }
+  },
+  "visualStyles": {
+    "*": { "*": {
+      "background": [{ "show": true, "color": { "solid": { "color": "#FBF4E6" } }, "transparency": 0 }],
+      "border": [{ "show": false }],
+      "dropShadow": [{ "show": false }]
+    } },
+    "page": { "*": {
+      "background": [{ "color": { "solid": { "color": "#FBF4E6" } }, "transparency": 0 }],
+      "outspace": [{ "color": { "solid": { "color": "#FBF4E6" } } }]
+    } }
+  }
+}
