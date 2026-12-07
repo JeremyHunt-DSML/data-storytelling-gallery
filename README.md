@@ -96,4 +96,4 @@ Looking for the machine learning work? It lives in [grad-school-exercises](https
 
 ---
 
-*Part of my MS in Data Science & AI coursework. Built end-to-end by me, from raw data to final story.*
+*Part of my MS in Data Science & AI coursework. Built end-to-end, from raw data to final story.*
