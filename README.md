@@ -92,7 +92,7 @@ Every project is framed around a fictional client or character with a real decis
 
 ## 🔗 Related
 
-Looking for the machine learning work? It lives in [grad-school-exercises](https://github.com/JeremyHunt-DSML/grad-school-exercises).
+Looking for the machine learning work? It lives in [applied-ml-notebooks](https://github.com/JeremyHunt-DSML/applied-ml-notebooks).
 
 ---
 
