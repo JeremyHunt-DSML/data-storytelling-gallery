@@ -8,7 +8,7 @@
 
 **What the data said:**
 - **PreCheck is the complaint lane.** 60% of all 1.37 million complaints since 2015 are about PreCheck, driven by an easier complaint webform TSA launched in May 2021.
-- **Size isn't heat.** Ranked by raw complaints, Atlanta is #1. Ranked per 100,000 passenger boardings, it's #25 - and Albuquerque jumps from #48 to #1. The quietest hubs are Minneapolis (2.5), Kansas City (2.7), and San Francisco (2.7).
+- **Size isn't heat.** Ranked by raw complaints in 2024 at the 65 large and medium hubs, Atlanta is #1. Ranked per 100,000 passenger boardings, it's #25 - and Albuquerque jumps from #48 to #1. The quietest hubs are Minneapolis (2.5), Kansas City (2.7), and San Francisco (2.7).
 - **Hands-on hot spots:** Detroit, Boston, Newark, Tampa, and JFK log the most screening and pat-down complaints per passenger.
 - **Timing matters.** Every complaint type has a slow season, and pat-down complaints spike in July (+26%) and August (+29%), so the briefing says to move the goods in January and February.
 - **The caveat (the ethics section):** since 2023, about 4 in 5 complaints have no airport recorded, and complaints measure how annoyed travelers were - not how strict the officers are.

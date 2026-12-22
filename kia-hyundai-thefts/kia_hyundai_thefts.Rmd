@@ -284,6 +284,8 @@ save_fig(p5, "fig5_states_treemap.png", h = 4.6)
 
 Here's a month-by-month area chart across all the VICE cities for the portion of Kia and Hyundai cars that were shanghaied. We marked the February 2023 software update to see if the red area shrinks after that... and it doesn't (it actually goes a tad higher three months later when it hits 33.6%).
 
+In fairness to the fix, the share had been climbing fast (18% to 33% in the seven months before the update), and it mostly leveled off after that, ending at 31.7% in August 2023. This data also can't tell us which cars actually got the update, so it can't prove that the fix worked or that it didn't. That part is Earl's sales pitch.
+
 ```{r fix}
 pooled <- vice |> group_by(date) |> summarise(share = sum(kh) / sum(all))
 facts$vice_peak <- paste0(format(pooled$date[which.max(pooled$share)], "%b %Y"), ": ", round(max(pooled$share) * 100, 1), "%")

@@ -46,7 +46,7 @@ Every project is framed around a fictional client or character with a real decis
 
 **Tools:** R / R Markdown (dplyr, tidyr, ggplot2, treemapify)
 
-**The headline:** Milwaukee was ground zero - Kias and Hyundais went from 5.9% of stolen cars in 2019 to 66.5% in 2021, about a year before the rest of the country caught on. And the free software fix in February 2023 didn't dent it: the Kia/Hyundai share of thefts actually hit its high (33.6%) three months *after* the update.
+**The headline:** Milwaukee was ground zero - Kias and Hyundais went from 5.9% of stolen cars in 2019 to 66.5% in 2021, about a year before the rest of the country caught on. And the free software fix in February 2023 didn't bring it back down: the Kia/Hyundai share of thefts actually hit its high (33.6%) three months *after* the update. (The data can't tell us which cars got the fix, so Earl's verdict is a little ahead of the evidence.)
 
 **Visuals:** stacked area, stacked bar, ranked bar, pie, treemap, and an area chart with an event marker
 
